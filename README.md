@@ -262,6 +262,9 @@ Deeper detail: [`architect.md`](architect.md).
 | [`architect.md`](architect.md) | Runtime, reducer, telemetry engine, routes |
 | [`prd.md`](prd.md) | Personas, workflows, requirements, acceptance |
 | [`instruction.md`](instruction.md) | Commands, conventions, extension points |
+| [`security.md`](security.md) | Threat model, security controls, checks and residual risk |
+| [`udpates.md`](udpates.md) | Delivery log, verification results and next steps |
+| [`feature_logs.md`](feature_logs.md) | Shipped features and the future backlog |
 
 ---
 
