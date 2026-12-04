@@ -352,6 +352,29 @@ export interface PlaybookRun {
   outcome: string;
 }
 
+export type ApprovalKind =
+  | "revoke_key"
+  | "disable_tool"
+  | "kill_agent"
+  | "rollback_model"
+  | "delete_artifact"
+  | "quarantine_collection"
+  | "disconnect_mcp";
+
+export interface ApprovalRequest {
+  id: string;
+  kind: ApprovalKind;
+  targetId: string;
+  label: string;
+  detail: string;
+  reason: string;
+  requestedBy: string;
+  requestedAt: number;
+  status: "pending" | "approved" | "denied";
+  decidedBy?: string;
+  decidedAt?: number;
+}
+
 export interface Toast {
   id: string;
   at: number;
@@ -387,6 +410,7 @@ export interface VantageState {
   datasets: Dataset[];
   events: LiveEvent[];
   runs: PlaybookRun[];
+  approvals: ApprovalRequest[];
   audit: AuditEntry[];
   toasts: Toast[];
 }

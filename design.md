@@ -151,7 +151,7 @@ A Next.js 16 App Router application with the above system expressed as CSS custo
 
 **Theme.** Dark is the default. Light mode is a full second token set on `html[data-theme="light"]`: warm paper surfaces, dark olive accent, darker severity colours for contrast. The toggle lives in the topbar, writes `vantage.theme`, and a small bootstrap script in the root layout applies the saved value before paint.
 
-**Feature tour.** The console teaches itself through an 18-stop tour in `components/guide.tsx` — one stop per rail tab, from Command center to Settings. Each stop:
+**Feature tour.** The console teaches itself through an 19-stop tour in `components/guide.tsx` — one stop per rail tab, from Command center to Settings. Each stop:
 
 - spotlights the matching `[data-tour]` nav item,
 - positions the card beside it,

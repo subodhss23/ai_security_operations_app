@@ -48,6 +48,12 @@ const STOPS: TourStop[] = [
     hint: "Run a playbook from a case so every step lands against the right evidence.",
   },
   {
+    href: "/approvals",
+    title: "Approval queue",
+    body: "Destructive containment is dual-control. Revoking a key, killing an agent, rolling back a model, deleting an artifact or disconnecting an MCP server waits here for a second analyst.",
+    hint: "Request an action from a case Response tab, then approve or deny it here.",
+  },
+  {
     href: "/audit",
     title: "Audit trail",
     body: "The append-only record: every assignment, disposition, containment, playbook step, and configuration change with actor and timestamp.",

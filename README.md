@@ -30,10 +30,13 @@ The console is built for practice and demonstration, not for connecting to produ
 **New in this version**
 
 - **Light and dark themes** — topbar toggle, persisted locally, with a full token set for both modes.
-- **Feature tour** — an 18-section walkthrough, one section per tab, appears on first entry. Each stop highlights the tab in the rail and explains what it is for; reopen any time from the **Tour** button in the topbar.
+- **Feature tour** — a 19-section walkthrough, one section per tab, appears on first entry. Each stop highlights the tab in the rail and explains what it is for; reopen any time from the **Tour** button in the topbar.
 - **Live command center** — the feed ticks every four seconds; pause, change speed, or inspect the generated telemetry in Settings.
 - **Nine-layer visibility** — from edge request to agent tool call, with correlated traces and cases.
 - **15-row pagination** — every long table shows at most 15 rows, with a range label, numbered pages, and `<` / `>` controls.
+- **Dual-control approvals** — destructive actions wait in an approval queue for a second analyst.
+- **Evidence packs** — every case can export a JSON manifest with a SHA-256 integrity hash.
+- **Analyst workload** — owner load, open tasks, SLA breaches and an assignment desk for unassigned high/critical signals.
 
 ---
 
@@ -53,7 +56,7 @@ npm run start     # serve on 3012
 npm run typecheck
 ```
 
-The app has no backend, no API keys, and no runtime network calls. State persists in `localStorage` under `vantage.session.v2`; the theme lives under `vantage.theme`; the tour completion flag under `vantage.tour.v1`.
+The app has no backend, no API keys, and no runtime network calls. State persists in `localStorage` under `vantage.session.v3`; the theme lives under `vantage.theme`; the tour completion flag under `vantage.tour.v1`.
 
 ---
 
@@ -65,7 +68,7 @@ The app has no backend, no API keys, and no runtime network calls. State persist
 <td width="50%"><img src="docs/screens/dashboard-light.png" alt="Command center in light mode" /><br /><sub><b>Light mode</b> — the same density with a warm paper palette.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screens/tour.png" alt="Feature tour spotlighting the Command center tab" /><br /><sub><b>Feature tour</b> — 18 stops, one per tab, with a spotlight on the rail.</sub></td>
+<td width="50%"><img src="docs/screens/tour.png" alt="Feature tour spotlighting the Command center tab" /><br /><sub><b>Feature tour</b> — 19 stops, one per tab, with a spotlight on the rail.</sub></td>
 <td width="50%"><img src="docs/screens/alerts.png" alt="Alert triage queue" /><br /><sub><b>Alert triage</b> — severity, SLA, layer, and linked evidence.</sub></td>
 </tr>
 <tr>
@@ -81,7 +84,7 @@ The app has no backend, no API keys, and no runtime network calls. State persist
 | Area | Routes | What it is for |
 | --- | --- | --- |
 | Monitor | `/dashboard`, `/alerts`, `/traces`, `/hunt` | Shift picture, detection queue, span waterfalls, threat hunting |
-| Respond | `/cases`, `/cases/[id]`, `/playbooks`, `/audit` | Investigation, response procedure, signed record |
+| Respond | `/cases`, `/cases/[id]`, `/playbooks`, `/approvals`, `/audit` | Investigation, response procedure, dual-control decisions, signed record |
 | Surface | `/prompts`, `/models`, `/tools`, `/rag`, `/agents` | Prompt guards, model versions and drift, MCP grants, retrieval, agent fleet |
 | Govern | `/supply-chain`, `/identities`, `/detections`, `/intel` | Provenance, keys and identity, detection coverage, threat intel |
 | System | `/reports`, `/settings` | Shift handover, feed speed, reset |
@@ -116,6 +119,18 @@ Every number on the dashboard is derived from the running store — there are no
 - The KPI row fades on each tick so a changing number is visible, not silent.
 
 The `LIVE · TICK n` chip and the “recomputed from …” line are the quickest way to confirm the visual is moving.
+
+---
+
+## Dual control, evidence and workload
+
+**Approvals.** Destructive actions — revoke key, disable tool, kill agent, roll back model, delete artifact, quarantine index, disconnect MCP — are requested from the case Response tab and executed only from `/approvals`. Approval and denial are both audited; duplicate pending requests are de-duplicated.
+
+<p align="center"><img src="docs/screens/approvals.png" alt="Dual-control approval queue" width="100%" /></p>
+
+**Evidence export.** A case header action builds a JSON evidence pack containing the case, linked signals, tasks, evidence hashes and activity, hashes the manifest with SHA-256, downloads it, and writes an audit entry.
+
+**Workload and assignment.** `/reports` now shows per-analyst open cases, queue size, open tasks and SLA breaches, plus an assignment desk for unassigned high/critical signals. Case headers allow reassignment to another analyst, audited as a case update.
 
 ---
 
@@ -173,15 +188,15 @@ Long tables are capped at **15 rows per page** and share one pagination componen
 - Changing a filter, saved view, or search resets to page 1
 - Live telemetry updates do not throw you back to page 1
 
-Applied to alert triage, request traces, threat hunt, audit trail, detections, identities, tools, agents, cases, and models. Tables with 15 or fewer rows do not render controls.
+Applied to alert triage, request traces, threat hunt, audit trail, detections, identities, tools, agents, cases, models, and approvals. Tables with 15 or fewer rows do not render controls.
 
 ---
 
 ## Feature tour
 
-The tour is deliberately capped at **18 sections** — one per tab — so it teaches the whole console without becoming a course:
+The tour is deliberately capped at **19 sections** — one per tab — so it teaches the whole console without becoming a course:
 
-`Command center → Alert triage → Request traces → Threat hunt → Cases → Playbooks → Audit trail → Prompts & guards → Models → Tools & MCP → Retrieval & memory → Agent fleet → Supply chain → Identities & keys → Detections → Threat intel → Shift report → Settings`
+`Command center → Alert triage → Request traces → Threat hunt → Cases → Playbooks → Approvals → Audit trail → Prompts & guards → Models → Tools & MCP → Retrieval & memory → Agent fleet → Supply chain → Identities & keys → Detections → Threat intel → Shift report → Settings`
 
 - **Automatic once** on first console entry, after login.
 - **Manual replay** from the Tour button in the topbar.

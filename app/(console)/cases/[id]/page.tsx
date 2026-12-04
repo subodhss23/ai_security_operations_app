@@ -10,7 +10,7 @@ import { Icon } from "@/components/icons";
 import { Badge, Card, CodeBlock, EmptyState, KeyValue, Notice, PageHead, SeverityBadge, StatusDot, StepNum, Tabs } from "@/components/ui";
 import { GraphNetwork } from "@/components/viz";
 import { LAYER_IDS } from "@/lib/taxonomy";
-import type { Case } from "@/lib/types";
+import type { ApprovalKind, Case } from "@/lib/types";
 
 export default function CaseWorkbenchPage() {
   const params = useParams<{ id: string }>();
@@ -20,6 +20,7 @@ export default function CaseWorkbenchPage() {
   const [rootCause, setRootCause] = useState("");
   const [pbChoice, setPbChoice] = useState(PLAYBOOKS[0].id);
   const [taskTitle, setTaskTitle] = useState("");
+  const [exporting, setExporting] = useState<"idle" | "working" | "done" | "error">("idle");
   const [chainView, setChainView] = useState<"graph" | "timeline">("graph");
   const [focusNode, setFocusNode] = useState<string | null>(null);
 
@@ -30,36 +31,83 @@ export default function CaseWorkbenchPage() {
   const run = state.runs.find((r) => r.id === c.playbookRunId);
   const sla = fmtSla(c.slaDueAt, state.virtualNow);
   const activity = state.audit.filter((e) => e.target === c.id || c.alertIds.includes(e.target)).slice(0, 30);
+  const analysts = Array.from(new Set([
+    state.analyst?.name, "Dana Whitfield", "Marcus Oyelaran", "Priya Raghunathan", "Tomas Lindqvist",
+    ...state.cases.map((x) => x.owner),
+  ].filter(Boolean))) as string[];
+
+  async function exportEvidence() {
+    if (!c) return;
+    setExporting("working");
+    try {
+      const manifest = {
+        format: "vantage.case.evidence/1",
+        exportedAt: new Date().toISOString(),
+        exportedAtVirtual: fmtDateTime(c.createdAt),
+        exportedBy: state.analyst?.name ?? "Analyst",
+        case: c,
+        signals: linked,
+        tasks: c.tasks,
+        evidence: c.evidence,
+        activity,
+      };
+      const encoded = new TextEncoder().encode(JSON.stringify(manifest));
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoded)))
+        .map((b) => b.toString(16).padStart(2, "0")).join("");
+      const pack = { ...manifest, integrity: { algorithm: "SHA-256", digest, scope: "manifest" } };
+      const blob = new Blob([JSON.stringify(pack, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `vantage-${c.id}-evidence.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      dispatch({ type: "LOG_EXPORT", caseId: c.id, digest });
+      setExporting("done");
+      window.setTimeout(() => setExporting("idle"), 2200);
+    } catch {
+      setExporting("error");
+      window.setTimeout(() => setExporting("idle"), 3000);
+    }
+  }
 
   const statusOptions: Case["status"][] = ["open", "investigating", "contained", "eradicated", "resolved"];
   const openTasks = c.tasks.filter((t) => t.status !== "done").length;
   const canResolve = !!c.rootCause.trim() && openTasks === 0 && c.evidence.length > 0 && c.status !== "resolved";
 
-  const containment: { group: string; label: string; detail: string; danger?: boolean; run: () => void }[] = [];
+  const containment: {
+    group: string; label: string; detail: string; danger?: boolean;
+    run?: () => void;
+    approval?: { kind: ApprovalKind; targetId: string; label: string; detail: string; reason: string };
+  }[] = [];
   for (const asset of c.assets) {
     if (asset.kind === "model") {
       const model = state.models.find((m) => m.name === asset.value);
-      if (model) containment.push({ group: "Model", label: "Roll back", detail: `${model.name} ${model.version}`, danger: true, run: () => dispatch({ type: "SET_MODEL_STATUS", id: model.id, status: "rolled-back" }) });
+      if (model) containment.push({ group: "Model", label: "Roll back", detail: `${model.name} ${model.version}`, danger: true, approval: { kind: "rollback_model", targetId: model.id, label: `Roll back ${model.name}`, detail: `${model.name} ${model.version}`, reason: "Production behaviour regression; rollback requires a second analyst." } });
     }
     if (asset.kind === "tool") {
       const tool = state.tools.find((t) => t.name === asset.value);
-      if (tool) containment.push({ group: "Tool", label: "Disable", detail: `${tool.name} · ${tool.scope}`, danger: true, run: () => dispatch({ type: "SET_TOOL_STATUS", id: tool.id, status: "disabled" }) });
+      if (tool) containment.push({ group: "Tool", label: "Disable", detail: `${tool.name} · ${tool.scope}`, danger: true, approval: { kind: "disable_tool", targetId: tool.id, label: `Disable ${tool.name}`, detail: `${tool.name} · ${tool.scope}`, reason: "Tool grant exceeded its declared scope; disable pending review." } });
     }
   }
   state.identities.filter((i) => i.kind === "api-key" && i.risk === "critical" && i.status === "active").slice(0, 2).forEach((i) => {
-    containment.push({ group: "Key", label: "Revoke", detail: i.name, danger: true, run: () => dispatch({ type: "SET_IDENTITY_STATUS", id: i.id, status: "revoked" }) });
+    containment.push({ group: "Key", label: "Revoke", detail: i.name, danger: true, approval: { kind: "revoke_key", targetId: i.id, label: `Revoke ${i.name}`, detail: i.name, reason: "Credential used from an unexpected region; revoke requires a second analyst." } });
   });
   state.agents.filter((a) => (a.risk === "critical" || a.risk === "high") && a.status === "running").slice(0, 2).forEach((a) => {
-    containment.push({ group: "Agent", label: "Kill", detail: a.name, danger: true, run: () => dispatch({ type: "SET_AGENT_STATUS", id: a.id, status: "killed" }) });
+    containment.push({ group: "Agent", label: "Kill", detail: a.name, danger: true, approval: { kind: "kill_agent", targetId: a.id, label: `Kill ${a.name}`, detail: a.name, reason: "Agent goal integrity failed; kill switch requires a second analyst." } });
   });
   state.collections.filter((col) => col.poisonScore > 0.5).slice(0, 1).forEach((col) => {
-    containment.push({ group: "Index", label: "Quarantine", detail: col.name, danger: true, run: () => dispatch({ type: "QUARANTINE_COLLECTION", id: col.id }) });
+    containment.push({ group: "Index", label: "Quarantine", detail: col.name, danger: true, approval: { kind: "quarantine_collection", targetId: col.id, label: `Quarantine ${col.name}`, detail: col.name, reason: "Poison score above threshold; quarantine requires a second analyst." } });
   });
   state.mcpServers.filter((m) => m.trust !== "verified" || m.status === "disconnected").slice(0, 2).forEach((m) => {
-    containment.push({ group: "MCP", label: m.status === "disconnected" ? "Reboot" : "Disconnect", detail: `${m.name} · ${m.trust}`, danger: m.status !== "disconnected", run: () => dispatch({ type: "SET_MCP_STATUS", id: m.id, status: m.status === "disconnected" ? "connected" : "disconnected" }) });
+    if (m.status === "disconnected") {
+      containment.push({ group: "MCP", label: "Reboot", detail: `${m.name} · ${m.trust}`, run: () => dispatch({ type: "SET_MCP_STATUS", id: m.id, status: "connected" }) });
+    } else {
+      containment.push({ group: "MCP", label: "Disconnect", detail: `${m.name} · ${m.trust}`, danger: true, approval: { kind: "disconnect_mcp", targetId: m.id, label: `Disconnect ${m.name}`, detail: `${m.name} · ${m.trust}`, reason: "MCP trust is not verified; isolation requires a second analyst." } });
+    }
   });
   state.sbom.filter((b) => !b.signed).slice(0, 2).forEach((b) => {
-    containment.push({ group: "Artifact", label: "Delete", detail: `${b.name} ${b.version}`, danger: true, run: () => dispatch({ type: "DELETE_ARTIFACT", id: b.id }) });
+    containment.push({ group: "Artifact", label: "Delete", detail: `${b.name} ${b.version}`, danger: true, approval: { kind: "delete_artifact", targetId: b.id, label: `Delete ${b.name} ${b.version}`, detail: `${b.name} ${b.version}`, reason: "Unsigned artifact; deletion is destructive and requires a second analyst." } });
   });
 
   // Recovery controls: restart / restore after containment.
@@ -89,6 +137,13 @@ export default function CaseWorkbenchPage() {
         actions={<>
           <SeverityBadge severity={c.severity} />
           <Badge tone="high">{c.priority}</Badge>
+          <select className="select" style={{ width: 150 }} value={c.owner}
+            onChange={(e) => dispatch({ type: "UPDATE_CASE", id: c.id, patch: { owner: e.target.value } })}>
+            {analysts.map((a) => <option key={a}>{a}</option>)}
+          </select>
+          <button className="btn btn-sm" disabled={exporting === "working"} onClick={exportEvidence}>
+            {exporting === "working" ? "Hashing…" : exporting === "done" ? "Exported ✓" : exporting === "error" ? "Export failed" : "Export evidence"}
+          </button>
           <select className="select" style={{ width: 138 }} value={c.status}
             onChange={(e) => dispatch({ type: "UPDATE_CASE", id: c.id, patch: { status: e.target.value as Case["status"] } })}>
             {statusOptions.map((s) => <option key={s}>{s}</option>)}

@@ -29,6 +29,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     rules: state.rules.filter((r) => !r.enabled).length,
     agents: state.agents.filter((a) => a.status === "running").length,
     keys: state.identities.filter((i) => i.status === "revoked" || i.status === "rotated").length,
+    approvals: state.approvals.filter((a) => a.status === "pending").length,
   };
 
   const groups: NavGroup[] = [
@@ -41,6 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { label: "02 / Respond", items: [
       { label: "Cases", href: "/cases", icon: "folder", count: counts.cases },
       { label: "Playbooks", href: "/playbooks", icon: "play" },
+      { label: "Approvals", href: "/approvals", icon: "check", count: counts.approvals },
       { label: "Audit trail", href: "/audit", icon: "list" },
     ] },
     { label: "03 / Surface", items: [
@@ -140,7 +142,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="mono" style={{ fontSize: 10 }}>{state.speed}×</span>
             </button>
             <ThemeToggle />
-            <button className="btn btn-sm" title="Feature tour — 18 sections" aria-label="Open feature tour" onClick={() => setGuideOpen(true)} style={{ height: 28 }}>
+            <button className="btn btn-sm" title="Feature tour — 19 sections" aria-label="Open feature tour" onClick={() => setGuideOpen(true)} style={{ height: 28 }}>
               Tour
             </button>
             <button className="search-trigger" onClick={() => setPaletteOpen(true)}>

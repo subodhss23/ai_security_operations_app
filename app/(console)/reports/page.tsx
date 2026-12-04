@@ -10,7 +10,7 @@ import { LAYERS, SEVERITIES } from "@/lib/taxonomy";
 import type { Severity } from "@/lib/types";
 
 export default function ReportsPage() {
-  const { state } = useVantage();
+  const { state, dispatch } = useVantage();
   const now = state.virtualNow;
   const posture = layerPosture(state);
   const risk = overallRisk(state);
@@ -31,6 +31,22 @@ export default function ReportsPage() {
     acc[a.technique] = (acc[a.technique] ?? 0) + 1; return acc;
   }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const mttr = closed.length ? Math.round(closed.reduce((s, a) => s + (state.virtualNow - a.createdAt) / 60000, 0) / closed.length) : 0;
+
+  const analysts = Array.from(new Set([
+    ...state.cases.map((c) => c.owner),
+    ...state.alerts.map((a) => a.assignee).filter(Boolean) as string[],
+    state.analyst?.name,
+  ].filter(Boolean))) as string[];
+  const workload = analysts.map((name) => {
+    const openCases = state.cases.filter((c) => c.owner === name && c.status !== "resolved").length;
+    const openAlerts = state.alerts.filter((a) => a.assignee === name && a.status !== "closed").length;
+    const openTasks = state.cases.filter((c) => c.owner === name).flatMap((c) => c.tasks).filter((t) => t.status !== "done").length;
+    const breaches = state.alerts.filter((a) => a.assignee === name && a.status !== "closed" && a.slaDueAt < now).length;
+    return { name, openCases, openAlerts, openTasks, breaches, load: Math.min(1, (openCases * 2 + openAlerts * 0.5 + openTasks) / 20) };
+  }).sort((a, b) => b.load - a.load);
+  const unassigned = state.alerts
+    .filter((a) => !a.assignee && a.status === "new" && (a.severity === "critical" || a.severity === "high"))
+    .slice(0, 6);
 
   return (
     <>
@@ -99,6 +115,39 @@ export default function ReportsPage() {
           ))}</div>
         </Card>
       </div>
+
+      <SectionHead title="Analyst workload" note="open cases, queue and tasks by owner" />
+      <div className="grid g3">
+        {workload.map((w) => (
+          <Card key={w.name} title={w.name} meta={`${w.openCases} cases · ${w.openAlerts} signals`}>
+            <Meter label="load" value={w.load} tone={w.load > 0.75 ? "bad" : w.load > 0.45 ? "warn" : "acc"} />
+            <div className="mono dim" style={{ fontSize: 10, marginTop: 8, lineHeight: 1.8 }}>
+              <div>{w.openTasks} open tasks · {w.breaches} SLA breaches</div>
+              <div>{w.load > 0.75 ? "at capacity — reassign before taking new work" : w.load > 0.45 ? "busy — watch the queue" : "has room for another ticket"}</div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <SectionHead title="Assignment desk" note={`${unassigned.length} unassigned high/critical`} />
+      <Card title="Unassigned queue" bodyClass="tight" foot={<span>Assignment is audited; the signal moves to triaged.</span>}>
+        {unassigned.length === 0 ? <div className="empty-note">No unassigned high or critical signals.</div> : (
+          <div className="mini-list">
+            {unassigned.map((a) => (
+              <div className="mini-row" key={a.id}>
+                <Badge tone={a.severity === "critical" ? "critical" : "high"}>{a.severity}</Badge>
+                <span className="grow"><span style={{ display: "block", color: "var(--ink)" }}>{a.title}</span>
+                  <span className="mono dim" style={{ fontSize: 9.5 }}>{a.id} · {a.layer} · {fmtDateTime(a.createdAt)}</span></span>
+                <select className="select" style={{ maxWidth: 170, height: 28, fontSize: 10.5 }} defaultValue=""
+                  onChange={(e) => { if (e.target.value) dispatch({ type: "ASSIGN_ALERT", id: a.id, assignee: e.target.value }); }}>
+                  <option value="">Assign…</option>
+                  {analysts.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <SectionHead title="Case handover" note="open work" />
       <Card title="Cases requiring attention" bodyClass="tight">

@@ -6,10 +6,10 @@ import { BASE_NOW, createInitialState, DEFAULT_SEED } from "./seed";
 import { computeTick } from "./telemetry";
 import type {
   Agent, Alert, AlertStatus, Analyst, AuditEntry, Case, Disposition, Identity,
-  McpServer, Model, PlaybookStep, Role, Tool, VantageState,
+  ApprovalKind, McpServer, Model, PlaybookStep, Role, Tool, VantageState,
 } from "./types";
 
-const STORAGE_KEY = "vantage.session.v2";
+const STORAGE_KEY = "vantage.session.v3";
 
 type Action =
   | { type: "HYDRATE"; state: VantageState }
@@ -28,6 +28,9 @@ type Action =
   | { type: "CREATE_CASE"; title: string }
   | { type: "UPDATE_CASE"; id: string; patch: Partial<Case> }
   | { type: "RESOLVE_CASE"; id: string }
+  | { type: "REQUEST_APPROVAL"; kind: ApprovalKind; targetId: string; label: string; detail: string; reason: string }
+  | { type: "DECIDE_APPROVAL"; id: string; decision: "approved" | "denied" }
+  | { type: "LOG_EXPORT"; caseId: string; digest: string }
   | { type: "ADD_CASE_ALERT"; caseId: string; alertId: string }
   | { type: "RUN_PLAYBOOK"; playbookId: string; caseId: string | null }
   | { type: "ADVANCE_RUN"; runId: string }
@@ -309,6 +312,62 @@ function reducer(state: VantageState, action: Action): VantageState {
           steps: r.steps.map((s) => s.status === "awaiting-approval" ? { ...s, status: "running" as const, at: state.virtualNow } : s),
         } : r),
         audit: withAudit(state, { action: "playbook.approved", target: action.runId, detail: "Approval gate cleared by analyst", category: "response" }),
+      };
+    case "REQUEST_APPROVAL": {
+      const duplicate = state.approvals.some((a) => a.status === "pending" && a.kind === action.kind && a.targetId === action.targetId);
+      if (duplicate) return state;
+      const approval = {
+        id: `APR-${String(6000 + state.approvals.length + 1).padStart(4, "0")}`,
+        kind: action.kind, targetId: action.targetId, label: action.label, detail: action.detail,
+        reason: action.reason, requestedBy: state.analyst?.name ?? "Analyst", requestedAt: state.virtualNow,
+        status: "pending" as const,
+      };
+      return {
+        ...state,
+        approvals: [approval, ...state.approvals],
+        audit: withAudit(state, { action: "approval.requested", target: action.targetId, detail: `${action.kind} · ${action.reason}`, category: "response" }),
+        toasts: toast(state, "Approval requested", `${action.label} is waiting for a second analyst`, "info"),
+      };
+    }
+    case "DECIDE_APPROVAL": {
+      const req = state.approvals.find((a) => a.id === action.id);
+      if (!req || req.status !== "pending") return state;
+      if (action.decision === "denied") {
+        return {
+          ...state,
+          approvals: state.approvals.map((a) => a.id === req.id ? { ...a, status: "denied" as const, decidedBy: state.analyst?.name ?? "Analyst", decidedAt: state.virtualNow } : a),
+          audit: withAudit(state, { action: "approval.denied", target: req.targetId, detail: `${req.kind} denied by ${state.analyst?.name ?? "Analyst"}`, category: "response" }),
+          toasts: toast(state, "Approval denied", req.label, "warning"),
+        };
+      }
+      let identities = state.identities;
+      let tools = state.tools;
+      let agents = state.agents;
+      let models = state.models;
+      let sbom = state.sbom;
+      let collections = state.collections;
+      let mcpServers = state.mcpServers;
+      switch (req.kind) {
+        case "revoke_key": identities = identities.map((i) => i.id === req.targetId ? { ...i, status: "revoked" as const } : i); break;
+        case "disable_tool": tools = tools.map((t) => t.id === req.targetId ? { ...t, status: "disabled" as const } : t); break;
+        case "kill_agent": agents = agents.map((a) => a.id === req.targetId ? { ...a, status: "killed" as const } : a); break;
+        case "rollback_model": models = models.map((m) => m.id === req.targetId ? { ...m, status: "rolled-back" as const } : m); break;
+        case "delete_artifact": sbom = sbom.filter((b) => b.id !== req.targetId); break;
+        case "quarantine_collection": collections = collections.map((c) => c.id === req.targetId ? { ...c, quarantined: c.quarantined + 1, poisonScore: Math.max(0, c.poisonScore - 0.12) } : c); break;
+        case "disconnect_mcp": mcpServers = mcpServers.map((m) => m.id === req.targetId ? { ...m, status: "disconnected" as const } : m); break;
+      }
+      return {
+        ...state,
+        identities, tools, agents, models, sbom, collections, mcpServers,
+        approvals: state.approvals.map((a) => a.id === req.id ? { ...a, status: "approved" as const, decidedBy: state.analyst?.name ?? "Analyst", decidedAt: state.virtualNow } : a),
+        audit: withAudit(state, { action: `approval.approved.${req.kind}`, target: req.targetId, detail: `${req.label} approved by ${state.analyst?.name ?? "Analyst"}`, category: "response" }),
+        toasts: toast(state, "Approval granted", `${req.label} executed`, "success"),
+      };
+    }
+    case "LOG_EXPORT":
+      return {
+        ...state,
+        audit: withAudit(state, { action: "case.evidence_exported", target: action.caseId, detail: `Evidence pack hash ${action.digest.slice(0, 16)}…`, category: "case" }),
       };
     case "SET_MCP_STATUS":
       return {

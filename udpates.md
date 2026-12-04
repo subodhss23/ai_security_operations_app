@@ -14,7 +14,7 @@ Vantage is a working analyst console for a fictional frontier lab. It is built a
 
 | Area | Current state |
 |---|---|
-| Routes | 18 rail surfaces, case workbench and login |
+| Routes | 19 rail surfaces, case workbench and login |
 | Alerts | 240 seeded signals; live additions from the feed |
 | Traces | 200 seeded request traces |
 | Cases | 24 cases with priority, tasks, evidence and attack chains |
@@ -24,7 +24,7 @@ Vantage is a working analyst console for a fictional frontier lab. It is built a
 | Audit | 180 seeded entries, append-only in the store |
 | Pagination | 15 rows per page across long tables |
 | Theme | Dark + light, cookie-resolved before paint |
-| Onboarding | 18-stop feature tour, auto on first run, manual **Tour** button |
+| Onboarding | 19-stop feature tour, auto on first run, manual **Tour** button |
 | Server | Stopped after verification; port 3012 is free |
 
 ---
@@ -34,7 +34,7 @@ Vantage is a working analyst console for a fictional frontier lab. It is built a
 ### 1. Core console and login
 
 - Analyst sign-in with name, role and shift.
-- Client-side session stored under `vantage.session.v2`.
+- Client-side session stored under `vantage.session.v3`.
 - Console shell with grouped rail, topbar, live clock, pause/speed controls, command palette and toasts.
 - 20 routes: command center, alerts, traces, hunt, cases, case workbench, playbooks, audit, prompts, models, tools, RAG, agents, supply chain, identities, detections, intel, reports, settings, plus login.
 
@@ -115,7 +115,7 @@ Every dashboard visual is derived from store data:
 
 ### 8. Onboarding and theme
 
-- 18-stop feature tour, one stop per rail tab.
+- 19-stop feature tour, one stop per rail tab.
 - Spotlight highlights the active tab; card sits beside it.
 - Skip, Back, Next, Open this tab and Finish.
 - Auto-runs once on first console entry.
@@ -152,6 +152,30 @@ Every dashboard visual is derived from store data:
 - Ran `npm audit`: one moderate advisory group against Next 16.4.4, no fix available at the time of the check.
 - Full details: [security.md](security.md).
 
+### 12. Three workflow features
+
+**Dual-control approval queue (`/approvals`).**
+
+- Destructive actions are requested from a case instead of executing immediately.
+- Requests wait for a second analyst with reason, target, requester and age.
+- Approval executes the action and audits it; denial leaves the estate untouched.
+- Duplicate pending requests are de-duplicated.
+- Seeded queue with three pending requests.
+- Added to the rail and the feature tour (19 stops).
+
+**Case evidence export.**
+
+- Case header exports a JSON evidence pack.
+- Includes the case, linked signals, tasks, evidence hashes, activity and virtual timestamp.
+- Manifest is SHA-256 hashed; the digest is written into the pack and into the audit trail.
+- Download filename: `vantage-<case-id>-evidence.json`.
+
+**Analyst workload and assignment.**
+
+- Shift report gains per-analyst load: open cases, queue size, open tasks, SLA breaches and a load meter.
+- Assignment desk lists unassigned high/critical signals with an assign-to select.
+- Case headers allow reassignment to another analyst; owner changes are audited.
+
 ---
 
 ## Verification performed
@@ -167,6 +191,9 @@ Every dashboard visual is derived from store data:
 | Ticket tasks / resolution | Verified: tasks can be completed, resolve enables and records closure |
 | Containment actions | Verified: rollback, disable, revoke, kill, quarantine, disconnect, delete, restart, restore, reset |
 | Playbook library | 12 cards, 5 seeded runs |
+| Approvals | 3 pending seeded; approve/deny executes and audits |
+| Evidence export | JSON pack downloaded, 64-char SHA-256 digest verified |
+| Workload / assignment | Workload cards and assignment desk render; reassignment available |
 | Live dashboard | Tick 0 → 2 changed KPIs, risk, layer peak, severity mix and rule hits |
 | Console errors | None in the verified flows |
 

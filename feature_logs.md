@@ -16,7 +16,7 @@ Status legend: **Shipped** · **In progress** · **Planned** · **Deferred**.
 |---|---|---|
 | Analyst login | **Shipped** | Name, role and shift selection; client-side display identity |
 | Console shell | **Shipped** | Grouped rail, topbar, command palette, toasts, global search |
-| 18 rail surfaces | **Shipped** | Monitor, respond, surface, govern and system areas |
+| 19 rail surfaces | **Shipped** | Monitor, respond, surface, govern and system areas |
 | Case workbench route | **Shipped** | `/cases/[id]` investigation workspace |
 | Command palette | **Shipped** | `⌘K` / `Ctrl+K` navigation and quick actions |
 | Live clock | **Shipped** | Virtual UTC clock with pause and 1×/2×/4× speed |
@@ -25,7 +25,7 @@ Status legend: **Shipped** · **In progress** · **Planned** · **Deferred**.
 | Session reset | **Shipped** | Regenerates the deterministic estate from seed |
 | Route guard | **Shipped** | Console redirects to `/login` without an analyst (client-side) |
 | Light/dark theme | **Shipped** | Topbar toggle; cookie-resolved before paint; no flash |
-| 18-stop feature tour | **Shipped** | Auto first run, spotlight per tab, replay from **Tour** |
+| 19-stop feature tour | **Shipped** | Auto first run, spotlight per tab, replay from **Tour** |
 | Tour persistence | **Shipped** | `vantage.tour.v1`; clearing site data replays it |
 | Responsive shell | **Shipped** | Rail collapses below 1024px; page padding adapts |
 | Toast system | **Shipped** | Info / success / warning / critical feedback |
@@ -106,6 +106,8 @@ Status legend: **Shipped** · **In progress** · **Planned** · **Deferred**.
   - Containment and recovery actions.
   - Activity log.
   - **Ticket resolution checklist** and Resolve button.
+- **Evidence pack export** with SHA-256 manifest hash.
+- **Reassignment** to another analyst from the case header.
 
 ### Playbooks — `/playbooks`
 
@@ -119,6 +121,16 @@ Status legend: **Shipped** · **In progress** · **Planned** · **Deferred**.
 - Run from the library or from a case.
 - Seeded run history; one run awaiting approval.
 - Step-level status and approval action.
+
+### Approvals — `/approvals`
+
+- Dual-control queue for destructive actions.
+- Request reason, target, requester and age.
+- Approve executes the requested action; deny leaves state untouched.
+- Decision history with approver and timestamp.
+- Seeded pending queue.
+- Approval actions are audited.
+- Rail badge shows pending count.
 
 ### Audit trail — `/audit`
 
@@ -218,6 +230,8 @@ Status legend: **Shipped** · **In progress** · **Planned** · **Deferred**.
 - Shift summary and handover metrics.
 - Open work, SLA and disposition picture.
 - Case and signal summaries.
+- **Analyst workload** by owner: open cases, queue, tasks, breaches and load meter.
+- **Assignment desk** for unassigned high/critical signals.
 
 ### Settings — `/settings`
 
@@ -252,7 +266,7 @@ Every action writes an audit entry with the analyst identity.
 
 ## 7. Onboarding and learning
 
-- 18 tour stops — one per rail tab — in the same order as the navigation.
+- 19 tour stops — one per rail tab — in the same order as the navigation.
 - The active tab is spotlit; the card remains beside it.
 - Skip / Back / Next / Open this tab / Finish.
 - Auto-runs once after first console entry.
@@ -323,10 +337,10 @@ See [security.md](security.md).
 
 | Feature | Status | Acceptance sketch |
 |---|---|---|
-| Per-analyst queues and reassignment history | **Planned** | Owner changes visible in timeline and audit |
+| Per-analyst queues and reassignment history | **In progress** | Workload + assignment shipped; full reassignment history and watchers pending |
 | SLA automation and escalation | **Planned** | Breach triggers a queue event and handover item |
 | More action verbs | **Planned** | Isolate workload, reboot service, delete document, restore backup |
-| Evidence chain-of-custody | **Planned** | Hash, collector, timestamp, export bundle |
+| Evidence chain-of-custody | **In progress** | JSON pack + SHA-256 shipped; server-side custody still pending |
 | Case templates | **Planned** | Incident type preloads tasks and suggested playbook |
 | Detection authoring UI | **Planned** | Create, test, enable a rule without editing seed |
 | Entity correlation graph | **Planned** | Pivot across alert, case, identity, key, agent, tool |

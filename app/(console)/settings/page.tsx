@@ -63,7 +63,7 @@ export default function SettingsPage() {
             <button className="btn btn-sm btn-danger" onClick={() => { dispatch({ type: "RESET_SESSION" }); setConfirm(false); }}>Confirm reset</button>
             <button className="btn btn-sm" onClick={() => setConfirm(false)}>Cancel</button>
           </>}
-          <span className="mono dim" style={{ fontSize: 10 }}>storage key · vantage.session.v2</span>
+          <span className="mono dim" style={{ fontSize: 10 }}>storage key · vantage.session.v3</span>
         </div>
       </Card>
 

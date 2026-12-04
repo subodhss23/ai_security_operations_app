@@ -4,7 +4,7 @@ import { hex, int, pick, pickMany, rngFor } from "./rng";
 import { LAYERS, TECHNIQUES } from "./taxonomy";
 import { PLAYBOOKS } from "./playbooks";
 import type {
-  Alert, Agent, AuditEntry, Case, Collection, Dataset, DetectionRule, Evidence,
+  Alert, Agent, ApprovalRequest, AuditEntry, Case, Collection, Dataset, DetectionRule, Evidence,
   Identity, Layer, LiveEvent, McpServer, Model, Playbook, PlaybookRun, PlaybookStep, SbomComponent, Severity, Tool,
   Trace, VantageState, Span,
 } from "./types";
@@ -734,6 +734,30 @@ export function createInitialState(seed = DEFAULT_SEED): VantageState {
 
   const playbooks = PLAYBOOKS;
 
+  const unsignedArtifact = sbom.find((b) => !b.signed) ?? sbom[0];
+  const criticalKey = identities.find((i) => i.kind === "api-key" && i.risk === "critical") ?? identities[0];
+  const riskyMcp = mcpServers.find((m) => m.trust !== "verified") ?? mcpServers[0];
+  const approvals: ApprovalRequest[] = [
+    {
+      id: "APR-6001", kind: "delete_artifact", targetId: unsignedArtifact.id,
+      label: `Delete ${unsignedArtifact.name} ${unsignedArtifact.version}`, detail: `${unsignedArtifact.type} · unsigned · ${unsignedArtifact.supplier}`,
+      reason: "Unsigned artifact promoted toward staging; remove before the next build.",
+      requestedBy: "Dana Whitfield", requestedAt: now - 9 * 60_000, status: "pending",
+    },
+    {
+      id: "APR-6002", kind: "revoke_key", targetId: criticalKey.id,
+      label: `Revoke ${criticalKey.name}`, detail: `${criticalKey.role} · ${criticalKey.scopes.join(", ")}`,
+      reason: "Key used from an unexpected region; revoke before the next inference window.",
+      requestedBy: "Marcus Oyelaran", requestedAt: now - 21 * 60_000, status: "pending",
+    },
+    {
+      id: "APR-6003", kind: "disconnect_mcp", targetId: riskyMcp.id,
+      label: `Disconnect ${riskyMcp.name}`, detail: `${riskyMcp.trust} · ${riskyMcp.tools} tools`,
+      reason: "Publisher attestation missing; isolate the server until the manifest is re-signed.",
+      requestedBy: "Priya Raghunathan", requestedAt: now - 42 * 60_000, status: "pending",
+    },
+  ];
+
   return {
     seed,
     tick: 0,
@@ -756,6 +780,7 @@ export function createInitialState(seed = DEFAULT_SEED): VantageState {
     datasets,
     events,
     runs,
+    approvals,
     audit,
     toasts: [],
   };

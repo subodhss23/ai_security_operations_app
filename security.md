@@ -31,7 +31,7 @@ flowchart LR
     B --> C[Console shell]
     C --> D[React surfaces]
     D --> E[Reducer store]
-    E --> F[(localStorage<br/>vantage.session.v2)]
+    E --> F[(localStorage<br/>vantage.session.v3)]
     C --> G[Theme cookie<br/>vantage.theme]
     C --> H[Google Fonts CDN]
     E --> I[Synthetic telemetry engine]
@@ -49,7 +49,7 @@ flowchart LR
 
 | Data | Classification | Storage |
 |---|---|---|
-| Analyst name, role, shift | Low / display identity | `localStorage` (`vantage.session.v2`) |
+| Analyst name, role, shift | Low / display identity | `localStorage` (`vantage.session.v3`) |
 | Alerts, cases, notes, tasks, evidence hashes | Synthetic operational data | `localStorage` |
 | Theme preference | Low | Cookie + `localStorage` (`vantage.theme`) |
 | Tour completion | Low | `localStorage` (`vantage.tour.v1`) |
@@ -173,8 +173,10 @@ These are acceptable for a local training environment and **not** acceptable for
 - `vantage.theme` is `SameSite=Lax`, path `/`, one-year max-age.
 - It contains only `dark`/`light`, not a session or secret.
 - It is not `HttpOnly` because the client toggle writes it; this is acceptable for a non-sensitive preference.
-- `vantage.session.v2`, `vantage.theme` and `vantage.tour.v1` contain synthetic state only.
+- `vantage.session.v3`, `vantage.theme` and `vantage.tour.v1` contain synthetic state only.
 - Reset clears session state; theme and tour preference persist by design.
+- Case evidence packs are hashed in the browser with SHA-256 and the digest is written to the audit trail. This is an integrity aid, not a tamper-proof chain of custody.
+- Destructive actions are routed through the client-side approval queue. It provides workflow discipline, **not** an authorization boundary; approvals are stored in the same editable localStorage state.
 
 **Gap:** localStorage is not integrity-protected. A user can edit any case, evidence hash or audit row. Treat the UI as a training aid, not an evidentiary system.
 
